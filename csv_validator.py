@@ -1,18 +1,26 @@
 import csv 
 from pathlib import Path
-
 from datetime import datetime
+import argparse   # 未做GUI时用CMD运行时使用
 
 def main(): 
-    sales = Path("demo_data/inbox/sales_20261020_EAST.csv")
-    csv_checker(sales)      
+    # 创建解译器
+    parser = argparse.ArgumentParser(description="CSV 验证器")              
+    # 添加接收的参数
+    parser.add_argument("sales", type=Path, help="用于验证检查CSV文件")
+    # 解析用户输入
+    args = parser.parse_args()  # 传入的文件名格式：sales_20261020_EAST.csv
+    # 使用结果并赋值
+    sales = args.sales
+    csv_checker(sales)
 
 
 def csv_checker(sales:Path):                # 检查CSV数据，日期匹配问题
-    file_date = sales.stem.split("_")[1]
-    file_region = sales.stem.split("_")[2]
+    file_name = sales.stem.split("_")
+    file_date = file_name[1]
+    file_region = file_name[2]
     count = 0
-    size = sales.stat().st_size
+    size = sales.stat().st_size  # 获取文件大小
     if size > 5 * 1024 * 1024:   # 检查文件大小
         raise ValueError(f"文件大小超过5MiB，当前文件大小：{size/1024/1024}Mib。")
     if size == 0:
