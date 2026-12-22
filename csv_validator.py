@@ -2,6 +2,7 @@ import csv
 from pathlib import Path
 from datetime import datetime
 import argparse   # 未做GUI时用CMD运行时使用
+import logging
 
 def main(): 
     # 创建解译器
@@ -15,7 +16,21 @@ def main():
     csv_checker(sales)
 
 
+def time_check(date_str:str,fmt:str = "%Y%m%d") -> bool:     # 时间格式校验器，返回布尔值。  
+    "验证日期格式是否正确，正确返回True，错误返回False"
+    if not isinstance(date_str,str):
+        return False
+    try:
+        datetime.strptime(date_str, fmt)
+        return True
+    except ValueError:
+        return False
+
+
+
 def csv_checker(sales:Path):                # 检查CSV数据，日期匹配问题
+    if 
+
     file_name = sales.stem.split("_")
     file_date = file_name[1]
     file_region = file_name[2]
