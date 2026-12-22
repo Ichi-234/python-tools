@@ -1,0 +1,62 @@
+import csv 
+from pathlib import Path
+
+from datetime import datetime
+
+def main(): 
+    sales = Path("demo_data/inbox/sales_20261020_EAST.csv")
+    csv_checker(sales)      
+
+
+def csv_checker(sales:Path):                # 检查CSV数据，日期匹配问题
+    file_date = sales.stem.split("_")[1]
+    file_region = sales.stem.split("_")[2]
+    count = 0
+    size = sales.stat().st_size
+    if size > 5 * 1024 * 1024:   # 检查文件大小
+        raise ValueError(f"文件大小超过5MiB，当前文件大小：{size/1024/1024}Mib。")
+    if size == 0:
+        raise ValueError(f"错误，文件为空文件。")
+
+    with sales.open("r",encoding="utf-8-sig",newline="") as file:
+
+        expected = [
+            "order_id", "order_date", "region",
+            "salesperson", "customer", "product",
+            "quantity", "unit_price", "discount_rate"
+            ]
+        reader = csv.reader(file,strict=True)
+        header = next(reader,None)
+
+        if header is None or len(header) != len(expected):  # 校验表头列数
+            raise ValueError(f"表头的数据超出或缺失，亦或为空，当前表头：{header}")
+
+        if header != expected:  # 校验表头数据匹配
+            raise ValueError(f"表头的顺序或字段不匹配，当前表头：{header}")
+        print(f"表头：{header}。")
+        
+        
+        filedate_check = datetime.strptime(file_date,"%Y%m%d").strftime("%Y-%m-%d")
+        for row in reader:
+            if row is None or len(row) != len(expected):    # 校验行完整性
+                raise ValueError(f"当前行数据不完整或缺失，行：{row}，物理行号:{reader.line_num}")
+            if any(not cell.strip() or "\x00" in cell for cell in row):
+                # 校验行是否为空或被污染 
+                raise ValueError(f"该行为空或数据被污染，行：{row}，物理行号:{reader.line_num}")
+            if filedate_check != row[1]:    # 校验行日期一致性
+                raise ValueError(f"文件名日期和表格内日期不一致，当前行:{row}，物理行号:{reader.line_num}，文件日期：{file_date}，表格日期：{row[1]}")
+            if file_region != row[2]:
+                raise ValueError(f"表格内销售区域与文件名销售区域不一致，表格区域：{row[2]}，物理行号:{reader.line_num}，文件区域{file_region}")
+            count += 1 
+        if count == 0:
+            raise ValueError(f"该文件只有表头，没有销售明细。")
+        print(f"以上总共{count}行销售数据。")
+
+
+if __name__ == "__main__":
+    main()
+
+# 生成器表达结构 ： (expression for item in iterable)
+
+#if datetime.strptime(filedate,"%Y%m%d").strftime() != filedate:
+#   raise ValueError(f"文件名日期格式错误，可能不满足8位数，文件名日期：{filedate}")

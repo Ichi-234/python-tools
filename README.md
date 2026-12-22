@@ -6,9 +6,37 @@ Pythonの独学を通じて開発している3つのツールです。売上デ�
 
 | プロジェクト | 主な機能 | 開発状況 |
 |---|---|---|
-| CSV Validator | 売上CSVの列構成や空欄をチェックし、各行の日付・地域がファイル名と一致するかを検証します。 | 改善中 |
-| Book Scraper | 練習用サイト [Books to Scrape](https://books.toscrape.com/) の各ページから書名・価格・評価・在庫状況などを取得し、CSVに保存します。 | 改善中 |
-| Minecraft Update Helper | Minecraftの更新に必要なファイルを管理し、配布用のZIPファイルの作成を支援します。 | 開発中 |
+| [CSV Validator](./csv_validator.py) | 売上CSVの列構成や空欄をチェックし、各行の日付・地域がファイル名と一致するかを検証します。 | 改善中 |
+| [Book Scraper](./book_scraper.py) | 練習用サイト [Books to Scrape](https://books.toscrape.com/) の各ページから書名・価格・評価・在庫状況などを取得し、CSVに保存します。 | 改善中 |
+| [Minecraft Update Helper](./minecraft_update_helper.py) | Minecraftの更新パッケージを作成するためのツールです。現在はファイル名やパスに関する定数と正規表現を定義しています。 | 開発初期 |
+
+## 実行方法
+
+Python 3 を使用し、リポジトリのルートで実行します。
+
+### CSV Validator
+
+`demo_data/inbox/` フォルダーを作成し、以下のサンプルデータを `sales_20261020_EAST.csv` という名前でその中に保存します。文字コードは UTF-8 を指定してください。
+
+```csv
+order_id,order_date,region,salesperson,customer,product,quantity,unit_price,discount_rate
+A001,2026-10-20,EAST,Sample,Customer01,Notebook,2,300,0
+```
+
+`python csv_validator.py` を実行すると、ヘッダーと検証した明細の件数が表示されます。
+
+### Book Scraper
+
+```sh
+python -m pip install requests beautifulsoup4
+python book_scraper.py
+```
+
+書籍情報をカレントディレクトリの `books.csv` に保存します。同名のファイルがある場合は上書きします。
+
+### Minecraft Update Helper
+
+現在のスクリプトには、画面の表示や更新パッケージの作成処理はまだ含まれていません。
 
 ## 使用技術
 
@@ -23,9 +51,9 @@ Pythonの独学を通じて開発している3つのツールです。売上デ�
 | CSV Validator | `csv`、`pathlib`、`datetime` | CSVの読み込み、ファイル名の解析、日付の照合 |
 | Book Scraper | `urllib.parse`、`csv` | 相対URLの解決、取得したデータのCSV出力 |
 | Book Scraper | `random`、`time` | ページ取得時のリクエスト間隔の調整 |
-| Minecraft Update Helper | `tkinter`、`tkinter.ttk` | GUIの構築、ファイル選択ダイアログの表示 |
-| Minecraft Update Helper | `pathlib`、`tempfile`、`zipfile` | ファイルパスの操作、一時ディレクトリの管理、ZIPファイルの作成 |
-| Minecraft Update Helper | `hashlib`、`re`、`xml.etree.ElementTree` | ハッシュ値の計算、正規表現による文字列処理、XMLの解析 |
+| Minecraft Update Helper | `pathlib`、`re` | スクリプトのパスの取得、ファイル名に使えない文字を検出する正規表現の定義 |
+
+Minecraft Update Helperでは、今後 `tkinter` で操作画面を作成し、`zipfile` と `tempfile` で更新パッケージを作成する予定です。更新内容の管理には `xml.etree.ElementTree`、ファイルの整合性確認には `hashlib` を使う予定です。
 
 ### 外部ライブラリ
 
