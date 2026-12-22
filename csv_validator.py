@@ -5,6 +5,7 @@ import argparse   # 未做GUI时用CMD运行时使用
 import logging
 
 def main(): 
+    global file_name,file_date,file_region    # 全局变量声明
     # 创建解译器
     parser = argparse.ArgumentParser(description="CSV 验证器")              
     # 添加接收的参数
@@ -13,8 +14,11 @@ def main():
     args = parser.parse_args()  # 传入的文件名格式：sales_20261020_EAST.csv
     # 使用结果并赋值
     sales = args.sales
+    file_name = sales.stem.split("_")
+    file_date = file_name[1]
+    file_region = file_name[2]
     csv_checker(sales)
-
+    
 
 def time_check(date_str:str,fmt:str = "%Y%m%d") -> bool:     # 时间格式校验器，返回布尔值。  
     "验证日期格式是否正确，正确返回True，错误返回False"
@@ -26,14 +30,27 @@ def time_check(date_str:str,fmt:str = "%Y%m%d") -> bool:     # 时间格式校�
     except ValueError:
         return False
 
+def region_check(region_str:str) -> bool:   # 地区校验器
+    global region
+    """验证地区是否正确，返回布尔值"""
+    region = ["EAST", "WEST", "NORTH", "SOUTH","East","West","North","South"]       # 支持的地区列表
 
+    if file_region in region:
+        return True
+    else:
+        return False
+    
 
 def csv_checker(sales:Path):                # 检查CSV数据，日期匹配问题
-    if 
+    """检查CSV数据，日期匹配问题"""
 
-    file_name = sales.stem.split("_")
-    file_date = file_name[1]
-    file_region = file_name[2]
+    if file_name[1] != sales:
+        raise ValueError(f"文件名类型出错，文件名应为:sales_YYYYMMDD_地区，实际为：{sales.stem}")
+    if not time_check(file_date):
+        raise ValueError(f"文件名日期格式不正确，实际为：{file_date}，应为：八位数的YYYYMMDD")
+    if not region_check(file_region):
+        raise ValueError(f"文件名地区格式不正确，支持的地区有{region[0:3]}，实际为：{file_region}")
+
     count = 0
     size = sales.stat().st_size  # 获取文件大小
     if size > 5 * 1024 * 1024:   # 检查文件大小
