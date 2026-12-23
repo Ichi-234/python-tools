@@ -1,6 +1,6 @@
 import csv 
 from pathlib import Path
-from datetime import datetime
+from datetime import date, datetime
 import argparse   # 未做GUI时用CMD运行时使用
 import logging
 import re
@@ -19,38 +19,43 @@ def main():
     csv_checker(sales)
     
 
-def time_check(date_str:str) -> bool:     # 时间格式校验器，返回布尔值。  
-    "验证日期格式是否正确，正确返回True，错误返回False"
-    if not isinstance(date_str,str):             # 是否是字符串
-        return False
-    if not re.fullmatch(r"[0-9]{8}", date_str):  # 是否是八位数字
-        return False
-    try:
-        datetime.strptime(date_str, "%Y%m%d")    # 是否是有效日期
-        return True
-    except ValueError:
-        return False
+def filename_check(sales: Path):
+    """校验 sales_YYYYMMDD_地区.csv，成功时返回解析出的日期。"""
+    parts = sales.stem.split("_")
+    if len(parts) != 3:
+        raise ValueError(
+            f"文件名格式不正确，应为 sales_YYYYMMDD_地区.csv，实际为：{sales.name}"
+        )
 
-def region_check(file_region:str) -> bool:   # 地区校验器
-    """验证地区是否匹配，返回布尔值"""
-    if file_region in REGION:
-        return True
-    else:
-        return False
-    
+    kind, date_str, region = parts
+
+    if kind != "sales":                             # 文件名类型检查
+        raise ValueError(f"文件名类型出错，文件名应以 sales 开头，实际为：{kind}")
+
+
+    if not re.fullmatch(r"[0-9]{8}", date_str):     # 文件名日期格式检查
+        raise ValueError(
+            f"文件名日期格式不正确，实际为：{date_str}，应为八位数的 YYYYMMDD"
+        )
+
+    try:
+        valid_date = datetime.strptime(date_str, "%Y%m%d")
+    except ValueError:
+        raise ValueError(f"文件名日期不存在，实际为：{date_str}") from None
+
+    if region not in REGION:                        # 文件名地区检查
+        raise ValueError(
+            f"文件名地区不正确，支持的地区有：{REGION[:4]}，实际为：{region}"
+        )
+
+    return valid_date, date_str, region
+
+
+
 
 def csv_checker(sales:Path):                # 检查CSV数据，日期匹配问题
     """检查CSV数据，日期匹配问题"""
-    file_name = sales.stem.split("_")
-    file_date = file_name[1]
-    file_region = file_name[2]
-    if file_name[0] != "sales":
-        raise ValueError(f"文件名类型出错，文件名应为:sales_YYYYMMDD_地区.csv，实际为：{sales.stem}")
-    if not time_check(file_date):
-        raise ValueError(f"文件名日期格式不正确，实际为：{file_date}，应为：八位数的YYYYMMDD")
-    if not region_check(file_region):
-        raise ValueError(f"文件名地区格式不正确，支持的地区有{REGION[0:4]}，实际为：{file_region}")
-
+    valid_date, date_str, region = filename_check(sales)
     count = 0
     size = sales.stat().st_size  # 获取文件大小
     if size > 5 * 1024 * 1024:   # 检查文件大小
@@ -74,19 +79,20 @@ def csv_checker(sales:Path):                # 检查CSV数据，日期匹配问�
         if header != expected:                                                                      # 校验表头数据匹配
             raise ValueError(f"表头的顺序或字段不匹配，当前表头：{header}")
         print(f"表头：{header}。")
-        
-        
-        filedate_check = datetime.strptime(file_date,"%Y%m%d").strftime("%Y-%m-%d")
+
+
+        if valid_date is not None:
+            filedate_check = valid_date.strftime("%Y-%m-%d")
         for row in reader:
             if row is None or len(row) != len(expected):                                            # 校验行完整性
                 raise ValueError(f"当前行数据不完整或缺失，行：{row}，物理行号:{reader.line_num}")
             if any(not cell.strip() or "\x00" in cell for cell in row):                             # 校验行是否为空或被污染 
                 raise ValueError(f"该行为空或数据被污染，行：{row}，物理行号:{reader.line_num}")
             if filedate_check != row[1]:                                                            # 校验行日期一致性
-                raise ValueError(f"文件名日期和表格内日期不一致，当前行:{row}，物理行号:{reader.line_num}，文件日期：{file_date}，表格日期：{row[1]}")
-            if file_region != row[2]:                                                               # 校验行地区一致性
-                raise ValueError(f"表格内销售区域与文件名销售区域不一致，表格区域：{row[2]}，物理行号:{reader.line_num}，文件区域{file_region}")
-            count += 1 
+                raise ValueError(f"文件名日期和表格内日期不一致，当前行:{row}，物理行号:{reader.line_num}，文件日期：{date_str}，表格日期：{row[1]}")
+            if region != row[2]:                                                                    # 校验行地区一致性
+                raise ValueError(f"表格内销售区域与文件名销售区域不一致，表格区域：{row[2]}，物理行号:{reader.line_num}，文件区域：{region}")
+            count += 1
         if count == 0:
             raise ValueError(f"该文件只有表头，没有销售明细。")                                      # 校验行数
         print(f"以上总共{count}行销售数据。")
