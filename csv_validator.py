@@ -63,51 +63,66 @@ def parse_filename(sales: Path) -> tuple[str, str]:
     return file_date.isoformat(), region
 
 
-
-
-def csv_checker(sales:Path):                # 检查CSV数据，日期匹配问题
-    """检查CSV数据，日期匹配问题"""
-    valid_date, region = parse_filename(sales)
+def csv_checker(sales: Path) -> int:
+    """遇到第一个错误就停止，全部通过时返回明细条数。"""
+    validate_file(sales)
+    file_date, region = parse_filename(sales)
     count = 0
-    size = sales.stat().st_size  # 获取文件大小
-    if size > 5 * 1024 * 1024:   # 检查文件大小
-        raise ValueError(f"文件大小超过5MiB，当前文件大小：{size/1024/1024}Mib。")
-    if size == 0:
-        raise ValueError(f"错误，文件为空文件。")
+    with sales.open("r", encoding="utf-8-sig", newline="") as file:
+        reader = csv.reader(file, strict=True)
+        try:
+            validate_header(next(reader, []))
+            for row in reader:
+                validate_row(row, reader.line_num, file_date, region)
+                count += 1
+        except UnicodeDecodeError:
+            raise ValueError("文件编码错误，请使用 UTF-8，可带 BOM") from None
+        except csv.Error as exc:
+            raise ValueError(f"物理行号 {reader.line_num}，CSV 解析失败，{exc}") from exc
 
-    with sales.open("r",encoding="utf-8-sig",newline="") as file:
-
-        expected = [
-            "order_id", "order_date", "region",
-            "salesperson", "customer", "product",
-            "quantity", "unit_price", "discount_rate"
-            ]
-        reader = csv.reader(file,strict=True)
-        header = next(reader,None)
-
-        if header is None or len(header) != len(expected):                                          # 校验表头列数
-            raise ValueError(f"表头的数据超出或缺失，亦或为空，当前表头：{header}")
-
-        if header != expected:                                                                      # 校验表头数据匹配
-            raise ValueError(f"表头的顺序或字段不匹配，当前表头：{header}")
-        print(f"表头：{header}。")
+    if count == 0:
+        raise ValueError("文件只有表头，没有销售明细")
+    return count
 
 
-        if valid_date is not None:
-            filedate_check = valid_date.strftime("%Y-%m-%d")
-        for row in reader:
-            if row is None or len(row) != len(expected):                                            # 校验行完整性
-                raise ValueError(f"当前行数据不完整或缺失，行：{row}，物理行号:{reader.line_num}")
-            if any(not cell.strip() or "\x00" in cell for cell in row):                             # 校验行是否为空或被污染 
-                raise ValueError(f"该行为空或数据被污染，行：{row}，物理行号:{reader.line_num}")
-            if filedate_check != row[1]:                                                            # 校验行日期一致性
-                raise ValueError(f"文件名日期和表格内日期不一致，当前行:{row}，物理行号:{reader.line_num}，文件日期：{filedate_check}，表格日期：{row[1]}")
-            if region != row[2]:                                                                    # 校验行地区一致性
-                raise ValueError(f"表格内销售区域与文件名销售区域不一致，表格区域：{row[2]}，物理行号:{reader.line_num}，文件区域：{region}")
-            count += 1
-        if count == 0:
-            raise ValueError(f"该文件只有表头，没有销售明细。")                                      # 校验行数
-        print(f"以上总共{count}行销售数据。")
+def validate_row(row: list[str], line_num: int, file_date: str, region: str) -> None:
+    """检查一条明细。跨行记录使用最后一个物理行号。"""
+    location = f"物理行号 {line_num}"
+    if len(row) != len(EXPECTED_HEADER):
+        raise ValueError(f"{location}，应有 {len(EXPECTED_HEADER)} 列，实际为 {len(row)} 列")
+
+    for field, cell in zip(EXPECTED_HEADER, row):
+        if not cell.strip():
+            raise ValueError(f"{location}，字段 {field} 为空")
+        if "\x00" in cell:
+            raise ValueError(f"{location}，字段 {field} 含 NUL 字符")
+
+    if row[1] != file_date:
+        raise ValueError(f"{location}，order_date 应为 {file_date}，实际为 {row[1]!r}")
+    if row[2] != region:
+        raise ValueError(f"{location}，region 应为 {region}，实际为 {row[2]!r}")
+    
+
+def validate_file(sales: Path) -> None:
+    """确认路径指向普通文件，且文件大小在允许范围内。"""
+    info = sales.stat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("需要普通文件，请检查是否传入了目录")
+    if info.st_size == 0:
+        raise ValueError("文件为空")
+    if info.st_size > MAX_FILE_SIZE:
+        raise ValueError(f"文件大小超过 5 MiB，实际为 {info.st_size} 字节")
+
+
+def validate_header(header: list[str]) -> None:
+    """表头必须包含全部字段，且顺序一致。"""
+    if not header:
+        raise ValueError("文件缺少表头或首行为空")
+    if len(header) != len(EXPECTED_HEADER):
+        raise ValueError(f"表头应有 {len(EXPECTED_HEADER)} 列，实际为 {len(header)} 列")
+    if header != EXPECTED_HEADER:
+        raise ValueError(f"表头字段或顺序不匹配，应为 {','.join(EXPECTED_HEADER)}")
+
 
 
 if __name__ == "__main__":
