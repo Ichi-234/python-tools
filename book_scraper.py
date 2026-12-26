@@ -1,3 +1,4 @@
+from ast import main
 import csv, random, time
 import requests
 from bs4 import BeautifulSoup
@@ -50,3 +51,26 @@ with open("books.csv", "w", encoding="utf-8-sig", newline="") as f:
     writer.writeheader()
     writer.writerows(books_data)
 print(f"共 {len(books_data)} 条，已写入 books.csv")
+
+
+def fetch_page():       # 调用 fetch_page 函数，开始抓取网页数据
+    1
+
+def parse_books():      # 调用 parse_books 函数，解析网页数据
+    1
+
+def get_next_page():    # 调用 get_next_page 函数，获取下一页链接
+    1
+
+def scrape_books():     # 调用 scrape_books 函数，抓取所有书籍数据
+    1
+
+def save_csv():         # 调用 save_csv 函数，将抓取的数据保存为 CSV 文件
+    1
+
+def main():             # 调用 main 函数，开始执行程序
+    1
+
+
+if __name__ == "__main__":
+    main()
