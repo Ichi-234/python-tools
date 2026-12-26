@@ -1,63 +1,67 @@
-from ast import main
+import re
 import csv, random, time
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 
-BASE = "https://books.toscrape.com/"
-url = BASE
-books_data = []
-rating_map = {"One": "1星", "Two": "2星", "Three": "3星", "Four": "4星", "Five": "5星"}
 
-session = requests.Session()
-session.headers["User-Agent"] = "Mozilla/5.0 (compatible; book-scraper/1.0)"
+######################################################################################################
 
-page_no = 1
-while url:
-    resp = session.get(url, timeout=15)
-    resp.raise_for_status()          # 非 2xx 直接抛异常
-    resp.encoding = "utf-8"          # 关键：响应头没写 charset
-    soup = BeautifulSoup(resp.text, "html.parser")
+URL = "https://books.toscrape.com/"
 
-    for book in soup.select("li.col-xs-6 article.product_pod"):
-        title_tag  = book.select_one("h3 a[title]")
-        price_tag  = book.select_one("p.price_color")
-        rating_tag = book.select_one("p.star-rating")
-        stock_tag  = book.select_one("p.instock.availability")
-        img_tag    = book.select_one("img[src]")
-        href_tag   = book.select_one("a[href]")
-        if not all([title_tag, price_tag, rating_tag, stock_tag, img_tag, href_tag]):
-            continue                 # 结构异常就跳过，别炸掉整轮
+def parse_books(url):     
+    '''调用 parse_books 函数，解析网页数据'''
 
-        rating = rating_tag["class"][1]
-        books_data.append({
-            "书名": title_tag["title"],
-            "价格": price_tag.text.strip(),
-            "评级": rating_map.get(rating, "未知"),
-            "库存状态": "有货" if "In stock" in stock_tag.text else "无货",
-            "详情页链接": urljoin(url, href_tag["href"]),
-            "图片链接": urljoin(url, img_tag["src"]),
-        })
+    s = requests.session()  # 创建一个会话对象，用于保持连接和管理 cookies
+    s.headers.update({
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3"
+    })   # 设置请求头，模拟浏览器访问
+    try:
+        response = s.get(url,timeout=15)                # 发送 GET 请求，获取网页内容
+        response.raise_for_status()                     # 如果响应状态码不是 200，会抛出异常
+        response.encoding = response.apparent_encoding  # 设置响应编码为网页实际编码
+    except requests.exceptions.HTTPError as error:
+        print(f"HTTP 错误: {error}")
+    except requests.exceptions.Timeout:
+        print("网页请求超时")
+    except requests.exceptions.RequestException as error:
+        print(f"请求异常: {error}")
+    soup = BeautifulSoup(response.text, "html.parser")  # 使用 BeautifulSoup 解析网页内容
+    return soup
 
-    next_tag = soup.select_one("ul.pager li.next a")
-    url = urljoin(url, next_tag["href"]) if next_tag else None
-    print(f"第 {page_no} 页完成，累计 {len(books_data)} 条")
-    page_no += 1
-    if url:
-        time.sleep(random.uniform(0.1, 0.3))
-
-with open("books.csv", "w", encoding="utf-8-sig", newline="") as f:
-    writer = csv.DictWriter(f, fieldnames=list(books_data[0].keys()))
-    writer.writeheader()
-    writer.writerows(books_data)
-print(f"共 {len(books_data)} 条，已写入 books.csv")
 
 
 def fetch_page():       # 调用 fetch_page 函数，开始抓取网页数据
-    1
+    page_books = {}
+    soup = parse_books(URL)
+    book_number = 0
+    for book in soup.select("ol.row > li"):
+        title  = book.select_one("h3 a[title]")
+        price  = book.select_one("p.price_color")
+        rating = book.select_one("p.star-rating")
+        stock  = book.select_one("p.availability").get_text(strip=True)
+        img_url = book.select_one("img")
+        href_url = book.select_one("h3 a[href]")
+        book_number += 1
+        if not all([title, price, rating, stock, img_url, href_url]):
+            print("第{page}页网页结构可能发生变化，无法解析书籍信息")
+            continue
 
-def parse_books():      # 调用 parse_books 函数，解析网页数据
-    1
+        page_books.update({
+            book_number: {
+                "title": title["title"],
+                "price": price.get_text(strip=True),
+                "rating": rating["class"][1],
+                "stock": stock,
+                "img_url": urljoin(URL, img_url["src"]),
+                "href_url": urljoin(URL, href_url["href"])
+            }
+        })
+    book_number = 0
+    return page_books
+
+
+
 
 def get_next_page():    # 调用 get_next_page 函数，获取下一页链接
     1
