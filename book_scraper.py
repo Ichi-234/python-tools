@@ -8,26 +8,30 @@ BASE_URL = "https://books.toscrape.com/"
 CSV_FILE = "books.csv"
 
 def parse_books(session, url):     
-    '''调用 parse_books 函数，解析网页数据'''
+    '''获取网页并解析 HTML。请求失败时返回 None。
+    Web ページを取得して HTML を解析する。リクエストに失敗した場合は None を返す。
+    '''
     try:
-        response = session.get(url,timeout=15)                # 发送 GET 请求，获取网页内容
-        response.raise_for_status()                     # 如果响应状态码不是 200，会抛出异常
-        response.encoding = response.apparent_encoding  # 设置响应编码为网页实际编码
+        response = session.get(url,timeout=15)  # 发送 GET 请求获取页面 / GET リクエストでページを取得する
+        response.raise_for_status()  # 遇到 HTTP 4xx 或 5xx 时抛出异常 / HTTP 4xx・5xx の場合は例外を送出する
+        response.encoding = response.apparent_encoding  # 按推测的字符编码解码响应 / 推定した文字コードでレスポンスをデコードする
     except requests.exceptions.HTTPError as error:
-        print(f"HTTP 错误: {error}")
+        print(f"HTTP 错误 / HTTP エラー：{error}")
         return None
     except requests.exceptions.Timeout:
-        print("网页请求超时")
+        print("网页请求超时 / ページの取得がタイムアウトしました。")
         return None
     except requests.exceptions.RequestException as error:
-        print(f"请求异常: {error}")
+        print(f"请求失败 / リクエストに失敗しました：{error}")
         return None
-    soup = BeautifulSoup(response.text, "html.parser")  # 使用 BeautifulSoup 解析网页内容
+    soup = BeautifulSoup(response.text, "html.parser")  # 用 Beautiful Soup 解析 HTML / Beautiful Soup で HTML を解析する
     return soup
 
 
 def fetch_page(session, current_url) -> tuple | None:
-    '''调用 fetch_page 函数，抓取当前页面的书籍信息，并返回书籍信息和下一页链接'''
+    '''返回当前页的书籍信息和下一页的 URL。请求失败时返回 None。
+    現在のページの書籍情報と次のページの URL を返す。リクエストに失敗した場合は None を返す。
+    '''
     page_books = {}
     soup = parse_books(session, current_url)
     if soup is None:
@@ -41,7 +45,11 @@ def fetch_page(session, current_url) -> tuple | None:
         img_url = book.select_one("img[src]")
         href_url = book.select_one("h3 a[href]")
         if not all([title, price, rating, stock, img_url, href_url]) or len(rating.get("class", [])) < 2:
-            print(f"页面 {current_url} 的网页结构可能发生变化，无法解析书籍信息")
+            print(
+                "无法解析这本书的信息，已跳过。页面结构可能已更改。 / "
+                "この書籍の情報を解析できなかったため、スキップしました。ページ構成が変わった可能性があります。"
+                f" URL：{current_url}"
+            )
             continue
         stock = stock.get_text(strip=True)
         img_url = img_url.get("src")
@@ -64,18 +72,18 @@ def fetch_page(session, current_url) -> tuple | None:
     return page_books , next_page_abs
 
 
-def get_next_page(session, next_page_url):    # 调用 get_next_page 函数，获取下一页链接
+def get_next_page(session, next_page_url):  # 获取下一页的书籍信息和后续链接 / 次のページの書籍情報とその先のリンクを取得する
     if not next_page_url:
         return None
     return fetch_page(session, next_page_url)
 
 
-def scrape_books():     # 调用 scrape_books 函数，抓取所有书籍数据
+def scrape_books():  # 逐页采集并汇总书籍信息 / 各ページの書籍情報を収集してまとめる
     all_books = {}
-    with requests.Session() as session:  # 创建一个会话对象，用于保持连接和管理 cookies
+    with requests.Session() as session:  # 各页共用同一个会话 / 全ページで同じセッションを使う
         session.headers.update({
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3"
-        })   # 设置请求头，模拟浏览器访问
+        })  # 设置浏览器的 User-Agent / ブラウザーの User-Agent を設定する
         result = fetch_page(session, BASE_URL)
         if result is None:
             return None
@@ -84,7 +92,11 @@ def scrape_books():     # 调用 scrape_books 函数，抓取所有书籍数据
 
         while True:
             if not page_books:
-                print(f"第 {page_number} 页没有解析到任何书籍，终止采集")
+                print(
+                    "未解析到任何书籍，已停止采集。 / "
+                    "書籍情報を1件も取得できなかったため、収集を中止しました。"
+                    f"（页码 / ページ番号：{page_number}）"
+                )
                 return None
 
             for book in page_books.values():
@@ -103,7 +115,7 @@ def scrape_books():     # 调用 scrape_books 函数，抓取所有书籍数据
     return all_books
 
 
-def save_csv(books):         # 调用 save_csv 函数，将抓取的数据保存为 CSV 文件
+def save_csv(books):  # 将书籍信息写入 CSV 文件 / 書籍情報を CSV ファイルに保存する
     fieldnames = ["编号", "书籍标题", "价格", "评分", "库存", "图片URL", "书籍URL"]
     with open(CSV_FILE, "w", encoding="utf-8-sig", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=fieldnames)
@@ -112,13 +124,15 @@ def save_csv(books):         # 调用 save_csv 函数，将抓取的数据保存
             writer.writerow({"编号": number, **book})
 
 
-def main():             # 调用 main 函数，开始执行程序
+def main():  # 采集成功后保存结果 / 収集に成功したら結果を保存する
     books = scrape_books()
     if books is None:
-        print("抓取失败，未保存 CSV 文件")
+        print("采集失败，未保存 CSV 文件。 / 収集に失敗したため、CSV ファイルは保存しませんでした。")
         return
     save_csv(books)
-    print(f"抓取完成：共保存 {len(books)} 本书到 {CSV_FILE}")
+    print(
+        f"采集完成 / 収集完了 | 书籍数量 / 書籍数：{len(books)} | 保存位置 / 保存先：{CSV_FILE}"
+    )
 
 
 if __name__ == "__main__":
