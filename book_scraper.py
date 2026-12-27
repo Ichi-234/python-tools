@@ -7,11 +7,11 @@ from urllib.parse import urljoin
 
 ######################################################################################################
 
-URL = "https://books.toscrape.com/"
+BASE_URL = "https://books.toscrape.com/"
+NEXT_PAGE_URL = ""
 
 def parse_books(url):     
     '''调用 parse_books 函数，解析网页数据'''
-
     s = requests.session()  # 创建一个会话对象，用于保持连接和管理 cookies
     s.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3"
@@ -31,17 +31,18 @@ def parse_books(url):
 
 
 
-def fetch_page():       # 调用 fetch_page 函数，开始抓取网页数据
+def fetch_page(current_url) -> tuple:
+    '''调用 fetch_page 函数，抓取当前页面的书籍信息，并返回书籍信息和下一页链接'''
     page_books = {}
-    soup = parse_books(URL)
+    soup = parse_books(current_url)
     book_number = 0
     for book in soup.select("ol.row > li"):
         title  = book.select_one("h3 a[title]")
         price  = book.select_one("p.price_color")
         rating = book.select_one("p.star-rating")
         stock  = book.select_one("p.availability").get_text(strip=True)
-        img_url = book.select_one("img")
-        href_url = book.select_one("h3 a[href]")
+        img_url = book.select_one("img[src]").get("src")
+        href_url = book.select_one("h3 a[href]").get("href")
         book_number += 1
         if not all([title, price, rating, stock, img_url, href_url]):
             print("第{page}页网页结构可能发生变化，无法解析书籍信息")
@@ -49,16 +50,18 @@ def fetch_page():       # 调用 fetch_page 函数，开始抓取网页数据
 
         page_books.update({
             book_number: {
-                "title": title["title"],
-                "price": price.get_text(strip=True),
-                "rating": rating["class"][1],
-                "stock": stock,
-                "img_url": urljoin(URL, img_url["src"]),
-                "href_url": urljoin(URL, href_url["href"])
+                "书籍标题": title["title"],
+                "价格": price.get_text(strip=True),
+                "评分": rating["class"][1],
+                "库存": stock,
+                "图片URL": urljoin(current_url, img_url),
+                "书籍URL": urljoin(current_url, href_url)
             }
         })
     book_number = 0
-    return page_books
+    next_page_rel = soup.select_one("li.next a").get("href")
+    next_page_abs = urljoin(current_url, next_page_rel) if next_page_rel else None
+    return page_books , next_page_abs
 
 
 
@@ -67,7 +70,8 @@ def get_next_page():    # 调用 get_next_page 函数，获取下一页链接
     1
 
 def scrape_books():     # 调用 scrape_books 函数，抓取所有书籍数据
-    1
+    page_books, next_page_rel_url = fetch_page(BASE_URL)
+    
 
 def save_csv():         # 调用 save_csv 函数，将抓取的数据保存为 CSV 文件
     1
